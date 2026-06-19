@@ -1,0 +1,52 @@
+use std::geo2d::*;
+use std::ops::*;
+
+const BOARD_WIDTH = 85.0mm;
+const BOARD_HEIGHT = 56.0mm;
+const BOARD_CORNER_RADIUS = 3.0mm;
+const BOARD_THICKNESS = 1.6mm;
+const SCREW_HOLE_DIAMETER = 2.7mm;
+
+sketch Board() {
+    std::geo2d::RoundedRect(
+        width = BOARD_WIDTH,
+        height = BOARD_HEIGHT,
+        radius = BOARD_CORNER_RADIUS
+    )
+    - std::geo2d::Circle(
+        diameter = SCREW_HOLE_DIAMETER,
+        center = (
+            x = -0.5 * BOARD_WIDTH + 3.5mm,
+            y = -0.5 * BOARD_HEIGHT + 3.5mm
+        )
+    )
+    - std::geo2d::Circle(
+        diameter = SCREW_HOLE_DIAMETER,
+        center = (
+            x = -0.5 * BOARD_WIDTH + 3.5mm,
+            y = 0.5 * BOARD_HEIGHT - 3.5mm
+        )
+    )
+    - std::geo2d::Circle(
+        diameter = SCREW_HOLE_DIAMETER,
+        center = (
+            x = -0.5 * BOARD_WIDTH + 3.5mm + 58mm,
+            y = -0.5 * BOARD_HEIGHT + 3.5mm
+        )
+    )
+    - std::geo2d::Circle(
+        diameter = SCREW_HOLE_DIAMETER,
+        center = (
+            x = -0.5 * BOARD_WIDTH + 3.5mm + 58mm,
+            y = 0.5 * BOARD_HEIGHT - 3.5mm
+        )
+    );
+}
+
+sketch RaspberryPi4() {
+    Board()
+}
+
+// create a 3D text
+RaspberryPi4().extrude(BOARD_THICKNESS);
+
