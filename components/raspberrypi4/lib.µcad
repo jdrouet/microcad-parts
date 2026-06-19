@@ -1,52 +1,225 @@
 use std::geo2d::*;
+use std::geo3d::*;
 use std::ops::*;
+
+// Raspberry Pi 4 Model B, reproduced from the official mechanical drawing
+// `rpi_MECH_4b_4p0-with_mounting.dxf`.
+//
+// Coordinate convention follows the DXF: the origin (0, 0) is the bottom-left
+// corner of the board, X runs along the long (85 mm) edge, Y along the short
+// (56 mm) edge. The GPIO header sits on the top edge (high Y), the USB and
+// Ethernet ports on the right edge (high X), and the USB-C, HDMI and A/V
+// connectors on the bottom edge (low Y).
+//
+// Board outline, mounting holes and every connector footprint (X/Y extents)
+// are taken verbatim from the DXF. The DXF is a flat 2D drawing, so connector
+// heights (Z) are nominal real-world component heights, not DXF-derived.
 
 const BOARD_WIDTH = 85.0mm;
 const BOARD_HEIGHT = 56.0mm;
 const BOARD_CORNER_RADIUS = 3.0mm;
 const BOARD_THICKNESS = 1.6mm;
-const SCREW_HOLE_DIAMETER = 2.7mm;
 
+const HOLE_DIAMETER = 2.7mm; // mounting hole, 6.0mm keep-out (not modelled)
+const HOLE_X0 = 3.5mm;
+const HOLE_X1 = 61.5mm; // 58mm horizontal spacing
+const HOLE_Y0 = 3.5mm;
+const HOLE_Y1 = 52.5mm; // 49mm vertical spacing
+
+// Board PCB with the four mounting holes punched through.
 sketch Board() {
-    std::geo2d::RoundedRect(
+    RoundedRect(
         width = BOARD_WIDTH,
         height = BOARD_HEIGHT,
-        radius = BOARD_CORNER_RADIUS
+        x = 0mm,
+        y = 0mm,
+        radius_bottom_left = BOARD_CORNER_RADIUS,
+        radius_bottom_right = BOARD_CORNER_RADIUS,
+        radius_top_left = BOARD_CORNER_RADIUS,
+        radius_top_right = BOARD_CORNER_RADIUS,
     )
-    - std::geo2d::Circle(
-        diameter = SCREW_HOLE_DIAMETER,
-        center = (
-            x = -0.5 * BOARD_WIDTH + 3.5mm,
-            y = -0.5 * BOARD_HEIGHT + 3.5mm
-        )
-    )
-    - std::geo2d::Circle(
-        diameter = SCREW_HOLE_DIAMETER,
-        center = (
-            x = -0.5 * BOARD_WIDTH + 3.5mm,
-            y = 0.5 * BOARD_HEIGHT - 3.5mm
-        )
-    )
-    - std::geo2d::Circle(
-        diameter = SCREW_HOLE_DIAMETER,
-        center = (
-            x = -0.5 * BOARD_WIDTH + 3.5mm + 58mm,
-            y = -0.5 * BOARD_HEIGHT + 3.5mm
-        )
-    )
-    - std::geo2d::Circle(
-        diameter = SCREW_HOLE_DIAMETER,
-        center = (
-            x = -0.5 * BOARD_WIDTH + 3.5mm + 58mm,
-            y = 0.5 * BOARD_HEIGHT - 3.5mm
-        )
+    - Circle(diameter = HOLE_DIAMETER, center = (x = HOLE_X0, y = HOLE_Y0))
+    - Circle(diameter = HOLE_DIAMETER, center = (x = HOLE_X0, y = HOLE_Y1))
+    - Circle(diameter = HOLE_DIAMETER, center = (x = HOLE_X1, y = HOLE_Y0))
+    - Circle(diameter = HOLE_DIAMETER, center = (x = HOLE_X1, y = HOLE_Y1));
+}
+
+// An axis-aligned box spanning the footprint (x0,y0)-(x1,y1), starting at
+// height `base` above the build plane and `height` tall.
+part Block(
+    x0: Length,
+    y0: Length,
+    x1: Length,
+    y1: Length,
+    base: Length,
+    height: Length,
+) {
+    Rect(width = x1 - x0, height = y1 - y0, x = x0, y = y0)
+        .extrude(height = height)
+        .translate(z = base);
+}
+
+// Connector heights above the top of the PCB (nominal, not in the DXF).
+const H_GPIO = 8.5mm;
+const H_USBC = 3.2mm;
+const H_HDMI = 3.0mm;
+const H_AV = 6.0mm;
+const H_ETHERNET = 13.5mm;
+const H_USB = 15.5mm;
+const H_FFC = 2.8mm;
+const H_SOC = 1.2mm;
+const H_RAM = 1.0mm;
+const H_WIFI = 1.4mm;
+const H_MICROSD = 1.4mm;
+
+// Connectors and headers, footprints read from the DXF PARTS layers.
+part Connectors() {
+    // J8 - 40-pin GPIO header (top edge).
+    Block(
+        x0 = 7.10mm,
+        y0 = 50.00mm,
+        x1 = 57.90mm,
+        y1 = 55.00mm,
+        base = BOARD_THICKNESS,
+        height = H_GPIO,
+    );
+
+    // J1 - USB-C power (bottom edge).
+    Block(
+        x0 = 6.88mm,
+        y0 = -1.25mm,
+        x1 = 15.53mm,
+        y1 = 6.15mm,
+        base = BOARD_THICKNESS,
+        height = H_USBC,
+    );
+    // J6 - micro-HDMI 0 (bottom edge).
+    Block(
+        x0 = 22.40mm,
+        y0 = -1.43mm,
+        x1 = 29.60mm,
+        y1 = 6.52mm,
+        base = BOARD_THICKNESS,
+        height = H_HDMI,
+    );
+    // J13 - micro-HDMI 1 (bottom edge).
+    Block(
+        x0 = 35.90mm,
+        y0 = -1.43mm,
+        x1 = 43.10mm,
+        y1 = 6.52mm,
+        base = BOARD_THICKNESS,
+        height = H_HDMI,
+    );
+    // J7 - 3.5mm A/V jack (bottom edge).
+    Block(
+        x0 = 50.50mm,
+        y0 = -2.50mm,
+        x1 = 57.50mm,
+        y1 = 12.50mm,
+        base = BOARD_THICKNESS,
+        height = H_AV,
+    );
+
+    // J10 - Gigabit Ethernet RJ45 (right edge, overhangs to x=88).
+    Block(
+        x0 = 66.65mm,
+        y0 = 37.99mm,
+        x1 = 88.00mm,
+        y1 = 53.51mm,
+        base = BOARD_THICKNESS,
+        height = H_ETHERNET,
+    );
+    // J12 - USB 3.0 dual stack (right edge, overhangs to x=88).
+    Block(
+        x0 = 70.50mm,
+        y0 = 20.43mm,
+        x1 = 88.00mm,
+        y1 = 34.25mm,
+        base = BOARD_THICKNESS,
+        height = H_USB,
+    );
+    // J11 - USB 2.0 dual stack (right edge, overhangs to x=88).
+    Block(
+        x0 = 70.30mm,
+        y0 = 1.65mm,
+        x1 = 88.00mm,
+        y1 = 15.57mm,
+        base = BOARD_THICKNESS,
+        height = H_USB,
+    );
+
+    // J3 - CSI camera FFC connector.
+    Block(
+        x0 = 45.05mm,
+        y0 = 0.30mm,
+        x1 = 49.00mm,
+        y1 = 22.70mm,
+        base = BOARD_THICKNESS,
+        height = H_FFC,
+    );
+    // J2 - DSI display FFC connector.
+    Block(
+        x0 = 1.50mm,
+        y0 = 16.80mm,
+        x1 = 5.45mm,
+        y1 = 39.20mm,
+        base = BOARD_THICKNESS,
+        height = H_FFC,
     );
 }
 
-sketch RaspberryPi4() {
-    Board()
+// Major top-side integrated circuits, footprints read from the DXF.
+part Chips() {
+    // BCM2711 SoC.
+    Block(
+        x0 = 21.75mm,
+        y0 = 25.00mm,
+        x1 = 36.75mm,
+        y1 = 40.00mm,
+        base = BOARD_THICKNESS,
+        height = H_SOC,
+    );
+    // LPDDR4 SDRAM.
+    Block(
+        x0 = 39.05mm,
+        y0 = 25.00mm,
+        x1 = 50.55mm,
+        y1 = 40.00mm,
+        base = BOARD_THICKNESS,
+        height = H_RAM,
+    );
+    // Wi-Fi / Bluetooth shielded module.
+    Block(
+        x0 = 6.60mm,
+        y0 = 36.10mm,
+        x1 = 17.40mm,
+        y1 = 49.10mm,
+        base = BOARD_THICKNESS,
+        height = H_WIFI,
+    );
 }
 
-// create a 3D text
-RaspberryPi4().extrude(BOARD_THICKNESS);
+// Bottom-side parts.
+part Underside() {
+    // J4 - microSD card slot (left edge, overhangs to x=-2.27 on the underside).
+    Block(
+        x0 = -2.27mm,
+        y0 = 22.51mm,
+        x1 = 13.00mm,
+        y1 = 33.51mm,
+        base = -H_MICROSD,
+        height = H_MICROSD,
+    );
+}
 
+// Full board assembly, in DXF coordinates.
+part RaspberryPi4() {
+    Board().extrude(BOARD_THICKNESS);
+    Connectors();
+    Chips();
+    Underside();
+}
+
+// Centre the assembly on the origin for export.
+RaspberryPi4().translate(x = -BOARD_WIDTH / 2, y = -BOARD_HEIGHT / 2);
